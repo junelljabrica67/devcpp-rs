@@ -135,6 +135,8 @@ General (backups, minimize on run, pause console, recent files, tab location, th
 
 ## License and credits
 
+Created by [junelljabrica67](https://github.com/junelljabrica67). Developed with the assistance of [Deepseek 4.1](https://opencode.ai).
+
 DevCpp-RS is free software under the GNU General Public License, version 2 or (at your option) any later version. See [LICENSE](LICENSE).
 
 It is a Linux re-implementation inspired by Dev-C++ 5.11 by Bloodshed Software and Orwell, and it reuses that program's toolbar icons and file formats (`.dev` projects). See [COPYING.txt](COPYING.txt) for the original notice. DevCpp-RS is an independent project and is not affiliated with or endorsed by the Dev-C++ authors.
