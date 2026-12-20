@@ -2,7 +2,7 @@
 
 use super::*;
 
-/// Applies a plain (non-indexed) key to the settings, remembering legacy compiler keys.
+/// Applies a plain (non-indexed) key to the settings, remembering flat compiler keys.
 pub(super) fn apply_simple_key(
     s: &mut Settings,
     k: &str,
@@ -21,7 +21,7 @@ pub(super) fn apply_simple_key(
         || collect_legacy_key(k, v, legacy);
 }
 
-/// Remembers the flat compiler keys from settings files of older builds.
+/// Remembers the flat compiler keys written as plain keys.
 fn collect_legacy_key(k: &str, v: &str, legacy: &mut Vec<(String, String)>) -> bool {
     let is_legacy = matches!(
         k,

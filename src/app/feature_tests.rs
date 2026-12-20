@@ -270,7 +270,7 @@ fn shutdown_closes_project_first_and_aborts_on_cancel() {
 }
 
 #[test]
-fn v8_picker_conversions_names_and_defaults() {
+fn picker_conversions_names_and_defaults() {
     for rgb in [
         [0, 0, 0],
         [255, 255, 255],
@@ -312,7 +312,7 @@ fn v8_picker_conversions_names_and_defaults() {
 }
 
 #[test]
-fn v8_autocomplete_settings_apply_live_to_trigger_and_candidates() {
+fn autocomplete_settings_apply_live_to_trigger_and_candidates() {
     let mut app = make_app(0);
     let anchor = egui::pos2(10.0, 10.0);
     app.settings.completion_fuzzy = false;

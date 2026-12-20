@@ -15,7 +15,7 @@ fn file() -> Option<PathBuf> {
     Some(config_dir()?.join("settings"))
 }
 
-/// Path of the single JSON file holding all v8 theme/customization settings.
+/// Path of the single JSON file holding all theme/customization settings.
 pub fn theme_file() -> Option<PathBuf> {
     Some(config_dir()?.join("theme.json"))
 }
@@ -184,7 +184,7 @@ impl EditorSettings {
 }
 
 /// Reads `theme.json` beside the settings file, or derives the theme
-/// from the legacy completion keys when it is missing or invalid.
+/// from the completion keys when it is missing or invalid.
 fn load_theme_file(s: &mut Settings, path: Option<&std::path::Path>) {
     let mut theme_loaded = false;
     if let Some(tp) = path.map(|p| p.with_file_name("theme.json")) {

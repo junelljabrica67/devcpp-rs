@@ -19,7 +19,7 @@ pub(super) struct Entries {
     pub theme_color: Vec<(usize, usize, String, String)>,
     pub dialogs: Indexed,
     pub associations: Vec<(String, String)>,
-    /// Flat compiler keys written by older builds.
+    /// Flat compiler keys (standard, flags, program paths).
     pub legacy: Vec<(String, String)>,
     pub have_colors: bool,
     pub have_snippets: bool,
