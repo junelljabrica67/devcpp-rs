@@ -135,7 +135,7 @@ General (backups, minimize on run, pause console, recent files, tab location, th
 
 ## License and credits
 
-Created by [junelljabrica67](https://github.com/junelljabrica67). Developed with the assistance of [Deepseek 4.1](https://opencode.ai).
+Created by [junell](https://github.com/junelljabrica67). Developed with the assistance of [Deepseek 4.1](https://opencode.ai).
 
 DevCpp-RS is free software under the GNU General Public License, version 2 or (at your option) any later version. See [LICENSE](LICENSE).
 
