@@ -2,6 +2,8 @@
 name = "devcpp"
 version = "1.0.0"
 edition = "2021"
+authors = ["junelljabrica67"]
+repository = "https://github.com/junelljabrica67/devcpp-rs"
 license = "GPL-2.0-or-later"
 description = "A lightweight C/C++ IDE for Linux, inspired by Dev-C++"
 readme = "README.md"
