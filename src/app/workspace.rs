@@ -206,14 +206,10 @@ impl App {
         };
         // Original TEditorList.CloseEditor only prompts when non-empty text is modified.
         if tab.modified() && !tab.text.is_empty() {
-            let answer = rfd::MessageDialog::new()
-                .set_title("DevCpp-RS")
-                .set_description(format!("Save changes to {}?", tab.name))
-                .set_buttons(rfd::MessageButtons::YesNoCancel)
-                .show();
-            match answer {
-                rfd::MessageDialogResult::Yes if self.save(i, false) => {}
-                rfd::MessageDialogResult::No => {}
+            let (question, id) = (format!("Save changes to {}?", tab.name), tab.id);
+            match self.ask(question, true, Resume::CloseTab(id)) {
+                Some(rfd::MessageDialogResult::Yes) if self.save(i, false) => {}
+                Some(rfd::MessageDialogResult::No) => {}
                 _ => return false,
             }
         }
@@ -254,6 +250,11 @@ impl App {
 
     /// Closes all open editor tabs.
     pub(crate) fn close_all(&mut self) -> bool {
+        self.with_flow(Resume::CloseAll, Self::close_all_tabs)
+    }
+
+    /// Body of `close_all`, run inside its flow.
+    fn close_all_tabs(&mut self) -> bool {
         // Original TEditorList.CloseAll closes the first editor repeatedly so a
         // cancelled save prompt leaves the remaining editors untouched.
         while !self.tabs.is_empty() {

@@ -1,5 +1,7 @@
 //! Dialog trait, shared dialog window geometry and dialog windows.
 
+/// Module confirm.
+pub(crate) mod confirm;
 /// Module notice.
 pub(crate) mod notice;
 /// Module options.
@@ -146,6 +148,10 @@ impl App {
         }
         if self.prompt.is_some() {
             let mut dialog = prompt::PromptDialog;
+            dialog.show(ctx, self);
+        }
+        if self.confirm.is_some() {
+            let mut dialog = confirm::ConfirmDialog;
             dialog.show(ctx, self);
         }
         if self.notice.is_some() {

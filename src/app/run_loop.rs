@@ -37,13 +37,18 @@ impl eframe::App for App {
             if self.force_quit {
                 self.stop_activity();
                 self.quitting = true;
-            } else if self.shutdown() {
-                self.persist_ui_context(ctx);
-                let _ = self.settings.save();
-                self.stop_activity();
-                self.quitting = true;
             } else {
-                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                let done = self.shutdown();
+                // An answer is only meant for the shutdown it was given to.
+                self.pending_answer = None;
+                if done {
+                    self.persist_ui_context(ctx);
+                    let _ = self.settings.save();
+                    self.stop_activity();
+                    self.quitting = true;
+                } else {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                }
             }
         }
         self.sync_window_title(ctx);
@@ -68,7 +73,7 @@ impl App {
 
     /// Checks configured keyboard shortcuts and returns the triggered action.
     fn shortcut_action(&mut self, ctx: &egui::Context) -> Option<Action> {
-        if self.prompt.is_some() || self.options.is_some() {
+        if self.prompt.is_some() || self.options.is_some() || self.confirm.is_some() {
             return None;
         }
         let shortcuts = if self.settings.shortcuts.is_empty() {

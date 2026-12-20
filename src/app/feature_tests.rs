@@ -358,3 +358,67 @@ fn autocomplete_settings_apply_live_to_trigger_and_candidates() {
         .as_ref()
         .is_none_or(|p| !p.candidates.iter().any(|c| c.label == "ZZTop")));
 }
+
+/// Opens a new tab with unsaved text so closing it needs a confirmation.
+fn app_with_unsaved_tab() -> App {
+    let mut app = make_app(0);
+    if app.tabs.is_empty() {
+        app.new_tab();
+    }
+    app.tabs.truncate(1);
+    app.tabs[0].text = "int x;".into();
+    app
+}
+
+#[test]
+fn closing_unsaved_tab_asks_inside_the_app_and_waits() {
+    let mut app = app_with_unsaved_tab();
+    assert!(!app.close(0));
+    let confirm = app.confirm.as_ref().expect("question is shown");
+    assert!(confirm.cancel);
+    assert!(confirm.text.starts_with("Save changes to"));
+    assert_eq!(app.tabs.len(), 1);
+}
+
+#[test]
+fn answering_no_closes_the_unsaved_tab_without_saving() {
+    let mut app = app_with_unsaved_tab();
+    let ctx = egui::Context::default();
+    assert!(!app.close(0));
+    let confirm = app.confirm.take().unwrap();
+    app.pending_answer = Some(rfd::MessageDialogResult::No);
+    app.resume(&ctx, confirm.resume);
+    assert!(app.tabs.is_empty());
+    assert!(app.pending_answer.is_none());
+}
+
+#[test]
+fn cancel_keeps_the_tab_and_a_stale_answer_is_never_reused() {
+    let mut app = app_with_unsaved_tab();
+    assert!(!app.close(0));
+    app.confirm = None; // Cancel just dismisses the question.
+    assert_eq!(app.tabs.len(), 1);
+    assert!(app.pending_answer.is_none());
+    // Asking again shows the question again.
+    assert!(!app.close(0));
+    assert!(app.confirm.is_some());
+}
+
+#[test]
+fn quitting_with_unsaved_text_asks_then_quits_after_no() {
+    let mut app = app_with_unsaved_tab();
+    assert!(!app.shutdown());
+    let confirm = app.confirm.take().expect("quit asks first");
+    assert!(matches!(confirm.resume, Resume::Quit));
+    // After "No" the next shutdown goes through and closes the tab.
+    app.pending_answer = Some(rfd::MessageDialogResult::No);
+    assert!(app.shutdown());
+    assert!(app.tabs.is_empty());
+}
+
+#[test]
+fn close_all_remembers_it_is_close_all_when_asking() {
+    let mut app = app_with_unsaved_tab();
+    assert!(!app.close_all());
+    assert!(matches!(app.confirm.as_ref().unwrap().resume, Resume::CloseAll));
+}

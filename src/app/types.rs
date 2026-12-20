@@ -125,6 +125,33 @@ pub(crate) enum Prompt {
     ClassName,
 }
 
+/// What to continue with once an in-app confirmation has been answered.
+#[derive(Clone)]
+pub(crate) enum Resume {
+    /// Close the editor tab with this id.
+    CloseTab(u64),
+    /// Close every editor tab.
+    CloseAll,
+    /// Close the current project.
+    CloseProject,
+    /// Open this project (asks whether to close the current one first).
+    OpenProject(PathBuf),
+    /// Open this project; the current one was already confirmed closed.
+    OpenProjectConfirmed(PathBuf),
+    /// Quit the application.
+    Quit,
+}
+
+/// A Yes / No / Cancel question shown inside the application window.
+pub(crate) struct Confirm {
+    /// Question text.
+    pub(crate) text: String,
+    /// Whether a Cancel button is offered (otherwise only Yes / No).
+    pub(crate) cancel: bool,
+    /// What to continue with after Yes or No.
+    pub(crate) resume: Resume,
+}
+
 /// Enumeration for Pane.
 #[derive(PartialEq, Clone, Copy)]
 pub(crate) enum Pane {
@@ -240,6 +267,12 @@ pub(crate) struct App {
     pub(crate) fullscreen: bool,
     pub(crate) events: Vec<egui::Event>,
     pub(crate) notice: Option<String>,
+    /// Question currently waiting for the user's answer.
+    pub(crate) confirm: Option<Confirm>,
+    /// Answer given to `confirm`, consumed by the action that asked.
+    pub(crate) pending_answer: Option<rfd::MessageDialogResult>,
+    /// The user-level operation in progress, so a question can resume it.
+    pub(crate) flow: Option<Resume>,
     pub(crate) quitting: bool,
     pub(crate) force_quit: bool,
     /// Window title last sent to the OS (it is only re-sent when it changes).

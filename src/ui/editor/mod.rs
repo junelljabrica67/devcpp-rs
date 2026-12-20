@@ -179,7 +179,10 @@ impl App {
         if self.settings.tab_location != "Bottom" {
             self.tab_bar(ui);
         }
-        let modal = self.prompt.is_some() || self.notice.is_some() || self.options.is_some();
+        let modal = self.prompt.is_some()
+            || self.notice.is_some()
+            || self.confirm.is_some()
+            || self.options.is_some();
         let force = self.completion_shortcut(ui, modal);
         self.handle_completion_keys(ui.ctx(), modal);
         let goto = self.goto.take();

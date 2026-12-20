@@ -157,13 +157,87 @@ impl App {
     /// TMainForm.actCloseProjectExecute. Returns false only when the user
     /// cancels closing the project.
     pub(crate) fn close_project(&mut self) -> bool {
-        self.close_project_with(|name| {
-            rfd::MessageDialog::new()
-                .set_title("DevCpp-RS")
-                .set_description(format!("Save changes to project {}?", name))
-                .set_buttons(rfd::MessageButtons::YesNoCancel)
-                .show()
-        })
+        let answer = self.pending_answer.take();
+        let mut question = None;
+        let closed = self.close_project_with(|name| match answer {
+            Some(a) => a,
+            None => {
+                question = Some(format!("Save changes to project {}?", name));
+                rfd::MessageDialogResult::Cancel
+            }
+        });
+        if let Some(text) = question {
+            self.ask_unanswered(text, true, Resume::CloseProject);
+        }
+        closed
+    }
+
+    /// Asks a Yes / No / Cancel question inside the window. Returns the answer
+    /// once the user has given it; until then it returns `None` and the caller
+    /// must stop (the action is resumed after the answer).
+    pub(crate) fn ask(
+        &mut self,
+        text: String,
+        cancel: bool,
+        default_flow: Resume,
+    ) -> Option<rfd::MessageDialogResult> {
+        if let Some(answer) = self.pending_answer.take() {
+            return Some(answer);
+        }
+        self.ask_unanswered(text, cancel, default_flow);
+        None
+    }
+
+    /// Shows the question unless one is already waiting.
+    fn ask_unanswered(&mut self, text: String, cancel: bool, default_flow: Resume) {
+        if self.confirm.is_none() {
+            let resume = self.flow.clone().unwrap_or(default_flow);
+            self.completion = None;
+            self.confirm = Some(Confirm { text, cancel, resume });
+        }
+    }
+
+    /// Runs `f` as part of `flow`, unless a larger operation already owns it.
+    pub(crate) fn with_flow<R>(&mut self, flow: Resume, f: impl FnOnce(&mut Self) -> R) -> R {
+        let owner = self.flow.is_none();
+        if owner {
+            self.flow = Some(flow);
+        }
+        let result = f(self);
+        if owner {
+            self.flow = None;
+        }
+        result
+    }
+
+    /// Continues the operation that was waiting for an answer.
+    pub(crate) fn resume(&mut self, ctx: &egui::Context, resume: Resume) {
+        match resume {
+            Resume::CloseTab(id) => {
+                if let Some(i) = self.tabs.iter().position(|t| t.id == id) {
+                    self.close(i);
+                    self.completion = None;
+                    self.completion_suppress = None;
+                    self.completion_due = None;
+                    self.goto = None;
+                }
+            }
+            Resume::CloseAll => {
+                self.close_all();
+            }
+            Resume::CloseProject => {
+                self.close_project();
+            }
+            Resume::OpenProject(path) => self.open_project(path),
+            Resume::OpenProjectConfirmed(path) => self.open_project_confirmed(path),
+            Resume::Quit => {
+                // The answer stays pending: the close request that follows
+                // runs the shutdown again and uses it.
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                return;
+            }
+        }
+        self.pending_answer = None;
     }
 
     /// Closes the current project after confirming unsaved changes.
@@ -257,7 +331,7 @@ impl App {
 
     /// Closes projects and modified files before application exit.
     pub(crate) fn shutdown(&mut self) -> bool {
-        self.shutdown_with(|s| s.close_project())
+        self.with_flow(Resume::Quit, |s| s.shutdown_with(|s| s.close_project()))
     }
 
     /// Original FormClose order: close project first, abort if it stays open,
@@ -314,15 +388,22 @@ impl App {
                 Some(n) if !n.is_empty() => n.to_string(),
                 _ => existing.path.display().to_string(),
             };
-            let answer = rfd::MessageDialog::new()
-                .set_title("DevCpp-RS")
-                .set_description(format!("Close the current project {}?", s2))
-                .set_buttons(rfd::MessageButtons::YesNo)
-                .show();
-            if answer != rfd::MessageDialogResult::Yes {
+            let question = format!("Close the current project {}?", s2);
+            let answer = self.ask(question, false, Resume::OpenProject(path.clone()));
+            if answer != Some(rfd::MessageDialogResult::Yes) {
                 return;
             }
-            if !self.close_project() {
+        }
+        self.open_project_confirmed(path);
+    }
+
+    /// Opens a project after the current one was confirmed closed.
+    pub(crate) fn open_project_confirmed(&mut self, path: PathBuf) {
+        if self.project.is_some() {
+            let closed = self.with_flow(Resume::OpenProjectConfirmed(path.clone()), |s| {
+                s.close_project()
+            });
+            if !closed {
                 return;
             }
         }
