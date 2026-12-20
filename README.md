@@ -4,6 +4,13 @@ A lightweight C/C++ IDE for Linux, written in Rust.
 
 DevCpp-RS recreates the classic **Dev-C++ 5.11** experience (same layout, same toolbar, same `.dev` project files) on top of your system's **GCC** and **GDB**. It uses about 40 MB of memory for normal source files and no CPU while idle.
 
+![DevCpp-RS main window with a project open](screenshots/main-window.png)
+
+<p>
+  <img src="screenshots/completion.png" width="49%" alt="Code completion for #include headers">
+  <img src="screenshots/compile-errors.png" width="49%" alt="Compile errors marked on the offending lines">
+</p>
+
 ## Features
 
 **Editing**
