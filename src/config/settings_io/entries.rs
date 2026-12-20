@@ -230,7 +230,7 @@ fn apply_associations(s: &mut Settings, entries: Vec<(String, String)>) {
     }
 }
 
-/// Builds a "System GCC" compiler set from the flat keys of older builds.
+/// Builds a "System GCC" compiler set from the flat compiler keys.
 fn legacy_compiler_set(old: Vec<(String, String)>) -> CompilerSet {
     let mut c = CompilerSet::new("System GCC");
     for (k, v) in old {

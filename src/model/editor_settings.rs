@@ -229,7 +229,7 @@ pub struct EditorSettings {
     pub completion_show_details: bool,
     pub completion_max_items: u32,
     pub custom_completions: Vec<CustomCompletion>,
-    /// All v8 visual/customization settings persisted together in theme.json.
+    /// All visual/customization settings persisted together in theme.json.
     pub theme_config: ThemeSettings,
     // ---- Editor Options > Autosave ----
     pub autosave_enabled: bool,

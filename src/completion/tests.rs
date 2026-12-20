@@ -159,7 +159,7 @@ fn filters_and_puts_current_file_first() {
 }
 
 #[test]
-fn v8_macro_kind_colors_and_case_sensitivity() {
+fn macro_kind_colors_and_case_sensitivity() {
     use crate::settings::ThemeSettings;
     let mut t = ThemeSettings::default_dark();
     t.ac_color_function = [4, 5, 6, 255];

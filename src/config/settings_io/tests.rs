@@ -320,7 +320,7 @@ fn theme_switch_keeps_customized_chrome_colors() {
     );
     assert_eq!(s.colors.len(), COLOR_ELEMENTS.len());
 
-    // A saved custom theme from an older build (only 12 syntax colors)
+    // A saved custom theme with only 12 syntax colors
     // gains the editor chrome defaults for the missing elements.
     s.saved_colors = s
         .colors
@@ -450,7 +450,7 @@ fn translucent_colors_persist_and_opaque_colors_keep_six_digit_files() {
     assert_eq!(loaded.theme_config.custom_colors[3], [9, 8, 7, 200]);
 
     // Fully opaque colors are still written as plain six-digit hex, and
-    // a six-digit file from an older build loads as fully opaque.
+    // a six-digit file loads as fully opaque.
     let mut opaque_settings = Settings::defaults();
     opaque_settings.compiler_sets = vec![CompilerSet::new("System GCC")];
     opaque_settings.save_to(&path).unwrap();

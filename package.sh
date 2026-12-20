@@ -121,9 +121,7 @@ for file in Cargo.toml Cargo.lock README.md LICENSE COPYING.txt package.sh \
             devcpp.desktop devcpp.png .gitignore; do
     copy_source "$file"
 done
-for asset in src icons AppDir \
-             "images that should have the fucntionality" new news \
-             "original source code"; do
+for asset in src icons AppDir; do
     copy_source "$asset"
 done
 chmod +x "$STAGE_DIR/source/package.sh"
@@ -148,22 +146,22 @@ Configuration:
   Theme settings (colors, Autocomplete and Tabs) are stored in
   ~/.config/devcpp-rs/theme.json
 
-Changelog (v8):
-  - Added a reusable custom color picker with live preview, RGB/HSV
+Features:
+  - A reusable custom color picker with live preview, RGB/HSV
     sliders, numeric color values, synced #RRGGBB hex input, old/new
     comparison and a persisted 16-slot custom-color palette.
-  - Added Editor Options > Autocomplete: popup colors, per-kind colors
+  - Editor Options > Autocomplete: popup colors, per-kind colors
     (function, variable, keyword, class/struct, macro), popup font
     family/size, trigger prefix length, delay, visible item limit,
     case sensitivity and Tab/Enter acceptance, with a live preview that
     updates the real popup without restarting.
-  - Added Editor Options > Tabs: tab bar/active/inactive/hover colors,
+  - Editor Options > Tabs: tab bar/active/inactive/hover colors,
     active-tab indicator color/position/thickness (1-6 px), modified
     indicator, close-button colors and visibility, with a live preview.
-  - Added ~/.config/devcpp-rs/theme.json with Save theme as..., Load
+  - ~/.config/devcpp-rs/theme.json with Save theme as..., Load
     theme and Reset to defaults, plus a default dark theme matching
     Dev-C++ 5.11.
-  - Added reproducible package.sh producing this AppImage and a
+  - Reproducible package.sh producing this AppImage and a
     standalone source copy that builds with cargo build --release.
 README
 
