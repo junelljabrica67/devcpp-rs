@@ -21,11 +21,11 @@ if [[ -z "$VERSION" || ! "$VERSION" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
     exit 1
 fi
 MAJOR="${VERSION%%.*}"
-APPIMAGE_NAME="DevCpp-v${MAJOR}-x86_64.AppImage"
+APPIMAGE_NAME="DevCpp-v${VERSION}-x86_64.AppImage"
 RELEASE_ROOT="$ROOT/release"
-FINAL_DIR="$RELEASE_ROOT/devcpp-v${MAJOR}"
-STAGE_DIR="$RELEASE_ROOT/.devcpp-v${MAJOR}.stage.$$"
-BACKUP_DIR="$RELEASE_ROOT/.devcpp-v${MAJOR}.old.$$"
+FINAL_DIR="$RELEASE_ROOT/devcpp-v${VERSION}"
+STAGE_DIR="$RELEASE_ROOT/.devcpp-v${VERSION}.stage.$$"
+BACKUP_DIR="$RELEASE_ROOT/.devcpp-v${VERSION}.old.$$"
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/devcpp-package.XXXXXX")"
 BACKUP_ACTIVE=0
 
