@@ -535,3 +535,112 @@ fn hex_colors_and_theme_paths() {
     assert_eq!(tf.parent(), config_dir().as_deref());
     assert!(config_dir().unwrap().ends_with("devcpp-rs"));
 }
+
+#[test]
+fn fold_colors_are_defaulted_round_tripped_and_backfilled() {
+    let s = Settings::defaults();
+    assert_eq!(s.colors.len(), COLOR_ELEMENTS.len());
+    assert!(COLOR_ELEMENTS.ends_with(&["Fold Marker", "Fold Guide"]));
+    let marker = s.element("Fold Marker").expect("default Fold Marker");
+    let guide = s.element("Fold Guide").expect("default Fold Guide");
+    assert_eq!(marker.fg, [0x9a, 0xa8, 0xb8, 255]);
+    assert_eq!(marker.bg, [0x3a, 0x42, 0x48, 255]);
+    assert_eq!(guide.fg, [0x60, 0x6c, 0x78, 255]);
+    let light = default_colors(false);
+    assert_eq!(
+        light.iter().find(|c| c.name == "Fold Marker").unwrap().fg,
+        [0x60, 0x6c, 0x7a, 255]
+    );
+    assert_eq!(
+        light.iter().find(|c| c.name == "Fold Marker").unwrap().bg,
+        [0xe6, 0xeb, 0xf0, 255]
+    );
+    assert_eq!(
+        light.iter().find(|c| c.name == "Fold Guide").unwrap().fg,
+        [0xb0, 0xb8, 0xc0, 255]
+    );
+
+    // Custom fold colors and styles survive save/load.
+    let mut custom = Settings::defaults();
+    custom.compiler_sets = vec![CompilerSet::new("System GCC")];
+    let marker_idx = custom
+        .colors
+        .iter()
+        .position(|c| c.name == "Fold Marker")
+        .unwrap();
+    custom.colors[marker_idx].fg = [1, 2, 3, 200];
+    custom.colors[marker_idx].bg = [4, 5, 6, 255];
+    custom.colors[marker_idx].bold = true;
+    custom.colors[marker_idx].underline = true;
+    let guide_idx = custom
+        .colors
+        .iter()
+        .position(|c| c.name == "Fold Guide")
+        .unwrap();
+    custom.colors[guide_idx].fg = [7, 8, 9, 255];
+    let dir = std::env::temp_dir().join(format!("devcpp-fold-settings-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("settings");
+    custom.save_to(&path).unwrap();
+    let loaded = Settings::load_from(Some(&path));
+    assert_eq!(loaded.colors.len(), COLOR_ELEMENTS.len());
+    let marker = loaded.element("Fold Marker").unwrap();
+    assert_eq!(marker.fg, [1, 2, 3, 200]);
+    assert_eq!(marker.bg, [4, 5, 6, 255]);
+    assert!(marker.bold);
+    assert!(marker.underline);
+    assert_eq!(loaded.element("Fold Guide").unwrap().fg, [7, 8, 9, 255]);
+
+    // An older settings file with only the 20 original color elements gains
+    // the fold elements instead of losing or reindexing the saved colors.
+    let mut legacy = Settings::defaults();
+    legacy.compiler_sets = vec![CompilerSet::new("System GCC")];
+    legacy.colors.truncate(20);
+    legacy.colors[0].fg = [10, 20, 30, 255];
+    legacy.save_to(&path).unwrap();
+    let loaded = Settings::load_from(Some(&path));
+    assert_eq!(loaded.colors.len(), COLOR_ELEMENTS.len());
+    assert_eq!(loaded.colors[0].fg, [10, 20, 30, 255]);
+    assert_eq!(
+        loaded.element("Fold Marker").unwrap().fg,
+        [0x9a, 0xa8, 0xb8, 255]
+    );
+    assert_eq!(
+        loaded.element("Fold Guide").unwrap().fg,
+        [0x60, 0x6c, 0x78, 255]
+    );
+
+    // Built-in themes keep customized fold chrome colors.
+    let mut theme = Settings::defaults();
+    theme.colors[marker_idx].fg = [21, 22, 23, 255];
+    theme.colors[marker_idx].bg = [24, 25, 26, 255];
+    theme.colors[guide_idx].fg = [27, 28, 29, 255];
+    theme.apply_theme("Twilight");
+    assert_eq!(theme.element("Fold Marker").unwrap().fg, [21, 22, 23, 255]);
+    assert_eq!(theme.element("Fold Marker").unwrap().bg, [24, 25, 26, 255]);
+    assert_eq!(theme.element("Fold Guide").unwrap().fg, [27, 28, 29, 255]);
+    assert_eq!(theme.colors.len(), COLOR_ELEMENTS.len());
+
+    // Older saved themes without fold entries gain the matching defaults,
+    // and the 12-color saved custom theme also backfills them.
+    let old_colors = theme.colors[..20].to_vec();
+    theme.saved_themes = vec![SavedTheme::new("Old Light", old_colors)];
+    assert!(theme.apply_saved_theme("Old Light"));
+    assert_eq!(theme.colors.len(), COLOR_ELEMENTS.len());
+    assert!(theme.element("Fold Marker").is_some());
+    assert!(theme.element("Fold Guide").is_some());
+    let syntax_only: Vec<ElementColor> = theme
+        .colors
+        .iter()
+        .filter(|c| is_syntax_element(&c.name))
+        .cloned()
+        .collect();
+    theme.saved_colors = syntax_only;
+    theme.apply_theme("");
+    assert_eq!(theme.colors.len(), COLOR_ELEMENTS.len());
+    assert!(theme.element("Fold Marker").is_some());
+    assert!(theme.element("Fold Guide").is_some());
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

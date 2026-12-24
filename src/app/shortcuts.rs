@@ -39,6 +39,9 @@ pub(crate) fn default_shortcuts() -> Vec<(String, String)> {
         ("Compile", "F9"),
         ("Run", "F10"),
         ("Compile & Run", "F11"),
+        ("Toggle Fold", "Ctrl+Shift+["),
+        ("Fold All", "Ctrl+Shift+0"),
+        ("Unfold All", "Ctrl+Shift+9"),
     ]
     .into_iter()
     .map(|(n, k)| (n.to_string(), k.to_string()))
@@ -83,6 +86,9 @@ pub(crate) fn action_for_shortcut(name: &str) -> Option<Action> {
         "Compile" => Compile,
         "Run" => Run,
         "Compile & Run" => CompileRun,
+        "Toggle Fold" => ToggleFold,
+        "Fold All" => FoldAll,
+        "Unfold All" => UnfoldAll,
         _ => return None,
     })
 }

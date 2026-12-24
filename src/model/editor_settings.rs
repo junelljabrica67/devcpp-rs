@@ -386,12 +386,22 @@ impl EditorSettings {
         let Some(theme) = self.saved_themes.iter().find(|t| t.name == name).cloned() else {
             return false;
         };
-        self.colors = theme.colors;
-        self.color_theme = name.to_string();
-        if let Some(id) = self.element("Identifier") {
-            let lum = id.bg[0] as u32 * 30 + id.bg[1] as u32 * 59 + id.bg[2] as u32 * 11;
-            self.dark_editor = lum < 128 * 100;
+        let mut colors = theme.colors;
+        let dark = colors
+            .iter()
+            .find(|c| c.name == "Identifier")
+            .map_or(self.dark_editor, |c| {
+                let l = c.bg[0] as u32 * 30 + c.bg[1] as u32 * 59 + c.bg[2] as u32 * 11;
+                l < 128 * 100
+            });
+        for def in default_colors(dark) {
+            if !colors.iter().any(|c| c.name == def.name) {
+                colors.push(def);
+            }
         }
+        self.colors = colors;
+        self.dark_editor = dark;
+        self.color_theme = name.to_string();
         true
     }
 

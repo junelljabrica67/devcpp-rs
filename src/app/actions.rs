@@ -250,7 +250,78 @@ impl App {
                 self.dialog_selection = 0;
                 self.options = Some(Options::List);
             }
+            ToggleFold => self.toggle_fold_at_cursor(),
+            FoldAll => {
+                if let Some(tab) = self.tabs.get_mut(self.active) {
+                    crate::ui::editor::fold::collapse_all(
+                        &mut tab.collapsed_folds,
+                        &tab.text,
+                    );
+                }
+                self.keep_cursor_visible();
+            }
+            UnfoldAll => {
+                if let Some(tab) = self.tabs.get_mut(self.active) {
+                    crate::ui::editor::fold::expand_all(&mut tab.collapsed_folds);
+                    tab.restore_cursor = true;
+                }
+            }
             _ => {}
         }
+    }
+
+    /// Toggles folding of the block at the caret (or enclosing the caret).
+    fn toggle_fold_at_cursor(&mut self) {
+        let Some(tab) = self.tabs.get_mut(self.active) else {
+            return;
+        };
+        let line = tab.cursor.0;
+        let folds = crate::ui::editor::fold::all_folds(&tab.text);
+        let target = folds
+            .iter()
+            .filter(|f| f.open_line == line)
+            .max_by_key(|f| f.close_line)
+            .copied()
+            .or_else(|| {
+                folds
+                    .iter()
+                    .filter(|f| f.open_line < line && line <= f.close_line)
+                    .min_by_key(|f| f.close_line - f.open_line)
+                    .copied()
+            });
+        let Some(fold) = target else {
+            return;
+        };
+        crate::ui::editor::fold::toggle(&mut tab.collapsed_folds, fold.anchor);
+        if tab.collapsed_folds.contains(&fold.anchor) && fold.hides(line) {
+            let (line, col) = line_col(&tab.text, fold.anchor + 1);
+            tab.cursor = (line, col);
+        }
+        tab.selected = 0;
+        self.keep_cursor_visible();
+    }
+
+    /// Moves the caret out of any collapsed block and asks the editor to
+    /// refresh the stored display cursor on the next frame.
+    fn keep_cursor_visible(&mut self) {
+        let Some(tab) = self.tabs.get_mut(self.active) else {
+            return;
+        };
+        loop {
+            let line = tab.cursor.0;
+            let folds = crate::ui::editor::fold::all_folds(&tab.text);
+            let hiding = folds
+                .iter()
+                .filter(|f| tab.collapsed_folds.contains(&f.anchor) && f.hides(line))
+                .min_by_key(|f| f.open_line)
+                .copied();
+            let Some(fold) = hiding else {
+                break;
+            };
+            let (line, col) = line_col(&tab.text, fold.anchor + 1);
+            tab.cursor = (line, col);
+            tab.selected = 0;
+        }
+        tab.restore_cursor = true;
     }
 }

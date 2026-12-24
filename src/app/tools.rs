@@ -87,7 +87,13 @@ impl App {
                 let tab = &mut self.tabs[i];
                 let count = tab.text.matches(&self.find).count();
                 if count > 0 {
+                    let before = tab.text.clone();
                     tab.text = tab.text.replace(&self.find, &self.replacement);
+                    crate::ui::editor::fold::remap_after_change(
+                        &mut tab.collapsed_folds,
+                        &before,
+                        &tab.text,
+                    );
                     total += count;
                     changed_files += 1;
                 }
@@ -213,7 +219,14 @@ impl App {
         let wrote = writer.join().is_ok_and(|r| r.is_ok());
         match out {
             Ok(o) if wrote && o.status.success() => match String::from_utf8(o.stdout) {
-                Ok(s) => tab.text = s,
+                Ok(s) => {
+                    let before = std::mem::replace(&mut tab.text, s);
+                    crate::ui::editor::fold::remap_after_change(
+                        &mut tab.collapsed_folds,
+                        &before,
+                        &tab.text,
+                    );
+                }
                 Err(_) => self.notice = Some("AStyle returned unreadable text".into()),
             },
             _ => self.notice = Some("AStyle failed; the file is unchanged".into()),

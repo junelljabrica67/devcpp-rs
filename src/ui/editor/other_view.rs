@@ -38,7 +38,8 @@ impl App {
                     .id_salt(("other-view", tab.id))
                     .auto_shrink(false)
                     .show(ui, |ui| {
-                        ui.add(
+                        let before = tab.text.clone();
+                        let response = ui.add(
                             egui::TextEdit::multiline(&mut tab.text)
                                 .code_editor()
                                 .frame(false)
@@ -46,6 +47,13 @@ impl App {
                                 .desired_rows(40)
                                 .layouter(&mut layouter),
                         );
+                        if response.changed() {
+                            crate::ui::editor::fold::remap_after_change(
+                                &mut tab.collapsed_folds,
+                                &before,
+                                &tab.text,
+                            );
+                        }
                     });
             });
     }

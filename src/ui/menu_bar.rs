@@ -148,6 +148,10 @@ impl App {
         menu_item(ui, out, "Cut", "Ctrl+X", Cut);
         menu_item(ui, out, "Copy", "Ctrl+C", Copy);
         menu_item(ui, out, "Select All", "Ctrl+A", SelectAll);
+        ui.separator();
+        menu_item(ui, out, "Toggle Fold", "Ctrl+Shift+[", ToggleFold);
+        menu_item(ui, out, "Fold All", "Ctrl+Shift+0", FoldAll);
+        menu_item(ui, out, "Unfold All", "Ctrl+Shift+9", UnfoldAll);
     }
 
     /// Draws the Search menu contents.

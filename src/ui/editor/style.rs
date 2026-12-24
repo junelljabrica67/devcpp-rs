@@ -54,6 +54,9 @@ pub(super) struct EditorStyle {
     pub hidden_fg: Rgba,
     pub bracket_fg: Rgba,
     pub bracket_bg: Rgba,
+    pub fold_marker_fg: Rgba,
+    pub fold_marker_bg: Rgba,
+    pub fold_guide_fg: Rgba,
 }
 
 impl EditorStyle {
@@ -109,6 +112,18 @@ impl EditorStyle {
             hidden_fg: s.element_fg("Hidden Chars", pick([0x60, 0x6c, 0x78], [0x9a, 0xa8, 0xb8])),
             bracket_fg: s.element_fg("Matching Bracket", [0xc0, 0x00, 0x00]),
             bracket_bg: s.element_bg("Matching Bracket", [0xff, 0xff, 0xff]),
+            fold_marker_fg: s.element_fg(
+                "Fold Marker",
+                pick([0x60, 0x6c, 0x7a], [0x9a, 0xa8, 0xb8]),
+            ),
+            fold_marker_bg: s.element_bg(
+                "Fold Marker",
+                pick([0xe6, 0xeb, 0xf0], [0x3a, 0x42, 0x48]),
+            ),
+            fold_guide_fg: s.element_fg(
+                "Fold Guide",
+                pick([0xb0, 0xb8, 0xc0], [0x60, 0x6c, 0x78]),
+            ),
         }
     }
 

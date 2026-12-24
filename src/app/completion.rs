@@ -137,7 +137,13 @@ impl App {
         }
         let byte_start = byte_index(&tab.text, start);
         let byte_end = byte_index(&tab.text, end);
+        let before = tab.text.clone();
         tab.text.replace_range(byte_start..byte_end, &insert);
+        crate::ui::editor::fold::remap_after_change(
+            &mut tab.collapsed_folds,
+            &before,
+            &tab.text,
+        );
         let new_at = start + insert.chars().count() - cursor_back + advance;
         let (line, col) = line_col(&tab.text, new_at);
         tab.cursor = (line, col);

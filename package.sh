@@ -163,6 +163,8 @@ Features:
     Dev-C++ 5.11.
   - Reproducible package.sh producing this AppImage and a
     standalone source copy that builds with cargo build --release.
+  - Clickable code folding for { ... } blocks from the gutter, with
+    Toggle Fold / Fold All / Unfold All menu commands and shortcuts.
 README
 
 if [[ -e "$FINAL_DIR" ]]; then

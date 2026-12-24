@@ -18,6 +18,7 @@ DevCpp-RS recreates the classic **Dev-C++ 5.11** experience (same layout, same t
 - Code completion (automatic or `Ctrl+Space`) with signatures, descriptions, preprocessor directives and standard `#include` headers
 - Auto-close and skip-over for brackets, quotes, parentheses and `#include <>`
 - Matching-bracket highlight, indentation guides, optional visible whitespace/tab characters
+- Clickable code folding for `{ ... }` blocks (Edit menu or `Ctrl+Shift+[` to toggle, `Ctrl+Shift+0` / `Ctrl+Shift+9` for all)
 - Snippets, custom completion items, AStyle formatting
 - Split / "other view" editing, full screen, recent files, TODO list
 

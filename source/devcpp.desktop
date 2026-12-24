@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=DevCpp-RS
+Exec=devcpp %F
+Icon=devcpp
+Categories=Development;IDE;
+Terminal=false

@@ -16,6 +16,8 @@ pub(crate) struct Tab {
     pub(crate) restore_cursor: bool,
     pub(crate) restore_scroll: bool,
     pub(crate) breakpoints: BTreeSet<usize>,
+    /// Opening-brace source characters of collapsed code blocks.
+    pub(crate) collapsed_folds: BTreeSet<usize>,
     /// Original TEditor.PreviousEditors: the chain of editors that were
     /// active when this tab was created, oldest first.
     pub(crate) previous_editors: Vec<u64>,
@@ -104,6 +106,9 @@ pub(crate) enum Action {
     ConfigureShortcuts,
     ConfigureTools,
     RunTool(usize),
+    ToggleFold,
+    FoldAll,
+    UnfoldAll,
     PackageManager,
     MoveToOtherView,
     ToggleFloatingProject,

@@ -1,6 +1,6 @@
 [package]
 name = "devcpp"
-version = "1.0.1"
+version = "1.0.3"
 edition = "2021"
 authors = ["junelljabrica67"]
 repository = "https://github.com/junelljabrica67/devcpp-rs"

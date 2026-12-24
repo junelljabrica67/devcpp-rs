@@ -35,6 +35,7 @@ impl App {
             restore_cursor: false,
             restore_scroll: false,
             breakpoints: BTreeSet::new(),
+            collapsed_folds: BTreeSet::new(),
             previous_editors,
         });
         self.active = self.tabs.len() - 1;
@@ -183,7 +184,13 @@ impl App {
             }
         };
         if trim {
+            let before = tab.text.clone();
             tab.text = editops::trim_trailing(&tab.text);
+            crate::ui::editor::fold::remap_after_change(
+                &mut tab.collapsed_folds,
+                &before,
+                &tab.text,
+            );
         }
         if let Err(e) = std::fs::write(&path, &tab.text) {
             self.notice = Some(format!("Cannot save {}: {e}", path.display()));
@@ -318,7 +325,13 @@ impl App {
             return;
         };
         let count = tab.text.matches(&self.find).count();
+        let before = tab.text.clone();
         tab.text = tab.text.replace(&self.find, &self.replacement);
+        crate::ui::editor::fold::remap_after_change(
+            &mut tab.collapsed_folds,
+            &before,
+            &tab.text,
+        );
         self.notice = Some(format!("Replaced {count} time(s)"));
     }
 }

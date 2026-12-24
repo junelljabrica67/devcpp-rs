@@ -49,6 +49,8 @@ pub const COLOR_ELEMENTS: &[&str] = &[
     "Matching Bracket",
     "Indent Guide",
     "Hidden Chars",
+    "Fold Marker",
+    "Fold Guide",
 ];
 
 /// The original syntax elements (everything before the editor-chrome colors).
@@ -88,6 +90,8 @@ pub fn default_colors(dark: bool) -> Vec<SyntaxStyle> {
             SyntaxStyle::new("Matching Bracket", [0xc0, 0x00, 0x00], [0xff, 0xff, 0xff]),
             SyntaxStyle::new("Indent Guide", [0xa8, 0xbc, 0xd0], bg),
             SyntaxStyle::new("Hidden Chars", [0x9a, 0xa8, 0xb8], bg),
+            SyntaxStyle::new("Fold Marker", [0x9a, 0xa8, 0xb8], [0x3a, 0x42, 0x48]),
+            SyntaxStyle::new("Fold Guide", [0x60, 0x6c, 0x78], bg),
         ]
     } else {
         vec![
@@ -111,6 +115,8 @@ pub fn default_colors(dark: bool) -> Vec<SyntaxStyle> {
             SyntaxStyle::new("Matching Bracket", [0xc0, 0x00, 0x00], [0xff, 0xff, 0xff]),
             SyntaxStyle::new("Indent Guide", [0x60, 0x6c, 0x7a], bg),
             SyntaxStyle::new("Hidden Chars", [0x60, 0x6c, 0x78], bg),
+            SyntaxStyle::new("Fold Marker", [0x60, 0x6c, 0x7a], [0xe6, 0xeb, 0xf0]),
+            SyntaxStyle::new("Fold Guide", [0xb0, 0xb8, 0xc0], bg),
         ]
     };
     if dark {

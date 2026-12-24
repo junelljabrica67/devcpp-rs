@@ -7,26 +7,36 @@ fn stroke(color: Color32) -> egui::Stroke {
     egui::Stroke::new(1.0_f32, color)
 }
 
-/// Adds the bracket decorations for the pair around `cursor_at`, if any.
-pub(super) fn paint_matching(p: &PaintCtx, cursor_at: usize, marks: &mut Marks) {
+/// Adds the bracket decorations for the pair around the caret, if any.
+pub(super) fn paint_matching(p: &PaintCtx, marks: &mut Marks) {
     if !p.st.highlight_matching {
         return;
     }
-    let Some((a, b)) = matching_braces(&p.tab.text, cursor_at) else {
+    let Some((a, b)) = p.matching_brace else {
+        return;
+    };
+    let (Some(da), Some(db)) = (p.view.display_char(a), p.view.display_char(b)) else {
         return;
     };
     let (pa, pb) = (
-        p.output.galley.pos_from_ccursor(CCursor::new(a)),
-        p.output.galley.pos_from_ccursor(CCursor::new(b)),
+        p.output.galley.pos_from_ccursor(CCursor::new(da)),
+        p.output.galley.pos_from_ccursor(CCursor::new(db)),
     );
     let multiline = (pa.top() - pb.top()).abs() > 1.0;
+    let is_fold = p
+        .view
+        .folds
+        .iter()
+        .any(|f| f.anchor == a && f.close_anchor == b);
     if multiline && p.st.gutter_visible {
-        gutter_marker(p, pa, pb, marks);
+        if !is_fold {
+            gutter_marker(p, pa, pb, marks);
+        }
     } else {
         if multiline {
             text_connector(p, pa, pb, marks);
         }
-        for idx in [a, b] {
+        for idx in [da, db] {
             brace_box(p, idx, marks);
         }
     }
