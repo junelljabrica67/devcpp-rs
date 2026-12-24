@@ -99,7 +99,11 @@ impl App {
             done: false,
             cancel: false,
         };
-        let backup = self.settings.clone();
+        // Taken once when the dialog opens, not on every frame.
+        let backup = self
+            .options_backup
+            .take()
+            .unwrap_or_else(|| self.settings.clone());
         let spec = options_dialog_spec(kind, dialog_title(kind));
         let (_, open) = dialog_window(ctx, self, &spec, |ui, app| {
             show_page(ui, app, kind, &mut st);
@@ -113,7 +117,10 @@ impl App {
         self.options_dir_tab = st.dtab;
         self.dialog_selection = st.selection;
         highlight::install_popup_font(ctx, &self.settings.theme_config.ac_font_family);
-        self.finish_options(ctx, kind, st, backup);
+        self.finish_options(ctx, kind, st, backup.clone());
+        if self.options.is_some() {
+            self.options_backup = Some(backup);
+        }
     }
 
     /// Handles reset / package install / tab choice / Cancel / OK.

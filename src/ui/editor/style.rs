@@ -39,6 +39,8 @@ pub(super) struct EditorStyle {
     pub right_margin_color: Color32,
     pub highlight_matching: bool,
     pub show_indent_guides: bool,
+    pub highlight_active_guide: bool,
+    pub classic_fold_markers: bool,
     pub show_hidden_chars: bool,
     pub tab_size: usize,
     pub show_hover_hints: bool,
@@ -54,9 +56,6 @@ pub(super) struct EditorStyle {
     pub hidden_fg: Rgba,
     pub bracket_fg: Rgba,
     pub bracket_bg: Rgba,
-    pub fold_marker_fg: Rgba,
-    pub fold_marker_bg: Rgba,
-    pub fold_guide_fg: Rgba,
 }
 
 impl EditorStyle {
@@ -96,6 +95,8 @@ impl EditorStyle {
             right_margin_color: rgba(margin, if dark { 140 } else { 90 }),
             highlight_matching: s.highlight_matching,
             show_indent_guides: s.show_indent_guides,
+            highlight_active_guide: s.highlight_active_guide,
+            classic_fold_markers: s.classic_fold_markers,
             show_hidden_chars: s.show_hidden_chars,
             tab_size: s.tab_size.max(1) as usize,
             show_hover_hints: s.show_mouseover_hints,
@@ -112,18 +113,6 @@ impl EditorStyle {
             hidden_fg: s.element_fg("Hidden Chars", pick([0x60, 0x6c, 0x78], [0x9a, 0xa8, 0xb8])),
             bracket_fg: s.element_fg("Matching Bracket", [0xc0, 0x00, 0x00]),
             bracket_bg: s.element_bg("Matching Bracket", [0xff, 0xff, 0xff]),
-            fold_marker_fg: s.element_fg(
-                "Fold Marker",
-                pick([0x60, 0x6c, 0x7a], [0x9a, 0xa8, 0xb8]),
-            ),
-            fold_marker_bg: s.element_bg(
-                "Fold Marker",
-                pick([0xe6, 0xeb, 0xf0], [0x3a, 0x42, 0x48]),
-            ),
-            fold_guide_fg: s.element_fg(
-                "Fold Guide",
-                pick([0xb0, 0xb8, 0xc0], [0x60, 0x6c, 0x78]),
-            ),
         }
     }
 

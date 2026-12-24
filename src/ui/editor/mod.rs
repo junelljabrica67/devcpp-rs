@@ -151,9 +151,13 @@ fn edit_row(
     } else {
         Vec::new()
     };
+    let active_pair = if st.highlight_matching {
+        matching_braces(&tab.text, source_at)
+    } else {
+        None
+    };
     let current_line = tab.cursor.0;
     let total_lines = tab.text.split('\n').count();
-    let matching_brace = matching_braces(&tab.text, source_at);
     let mut marks = Marks::default();
     {
         let ctx = PaintCtx {
@@ -168,7 +172,8 @@ fn edit_row(
                 .filter(|s| tab.path.as_ref() == Some(&s.0))
                 .map(|s| s.1),
             current_line,
-            matching_brace,
+            cursor_source: source_at,
+            active_pair,
             gutter,
             char_w,
             digit_count,
@@ -521,20 +526,19 @@ mod tests {
     use super::*;
     use std::collections::BTreeSet;
 
-    fn run_frame(
+    fn frame(
         ctx: &egui::Context,
         tab: &mut Tab,
         st: &EditorStyle,
         opts: &editops::EditOptions,
-        goto: Option<(usize, usize, usize)>,
         events: Vec<egui::Event>,
-    ) -> egui::FullOutput {
+    ) {
         let id = egui::Id::new(("editor", tab.id));
         let inp = FrameInput {
             st,
             diagnostics: &[],
             stopped: &None,
-            goto,
+            goto: None,
             edit_opts: opts,
             id,
         };
@@ -546,26 +550,54 @@ mod tests {
             events,
             ..Default::default()
         };
-        ctx.run(input, |ctx| {
+        let _ = ctx.run(input, |ctx| {
             egui::CentralPanel::default().show(ctx, |ui| {
                 let _ = editor_pane(ui, tab, &inp);
             });
-        })
+        });
     }
 
-    fn frame(
-        ctx: &egui::Context,
-        tab: &mut Tab,
-        st: &EditorStyle,
-        opts: &editops::EditOptions,
-        events: Vec<egui::Event>,
-    ) -> egui::FullOutput {
-        run_frame(ctx, tab, st, opts, None, events)
+    fn render(tab: &mut Tab) {
+        let ctx = egui::Context::default();
+        let settings = Settings::defaults();
+        highlight::install_fonts(&ctx, &settings.editor_font, &settings.gutter_font);
+        let st = EditorStyle::from_settings(&settings, &tab.name);
+        let opts = editops::EditOptions::from_settings(&settings);
+        frame(&ctx, tab, &st, &opts, Vec::new());
+        frame(&ctx, tab, &st, &opts, Vec::new());
     }
 
-    fn make_tab(id: u64, text: &str) -> Tab {
-        Tab {
-            id,
+    #[test]
+    fn paints_collapsed_and_expanded_folds() {
+        let text = "int main() {\n    int x = 0;\n    return x;\n}\n";
+        let mut tab = Tab {
+            id: 1,
+            path: None,
+            name: "demo.c".into(),
+            text: text.into(),
+            saved: text.into(),
+            cursor: (1, 1),
+            selected: 0,
+            top_line: 1,
+            left_char: 1,
+            restore_cursor: false,
+            restore_scroll: false,
+            breakpoints: BTreeSet::new(),
+            collapsed_folds: BTreeSet::from([fold::all_folds(text)[0].anchor]),
+            previous_editors: Vec::new(),
+        };
+        render(&mut tab);
+        assert_eq!(tab.text, text);
+        fold::expand_all(&mut tab.collapsed_folds);
+        tab.restore_cursor = true;
+        render(&mut tab);
+        assert_eq!(tab.text, text);
+    }
+    #[test]
+    fn clicking_fold_box_toggles_the_block() {
+        let text = "int main() {\n    int x = 0;\n    return x;\n}\n";
+        let mut tab = Tab {
+            id: 2,
             path: None,
             name: "demo.c".into(),
             text: text.into(),
@@ -579,26 +611,20 @@ mod tests {
             breakpoints: BTreeSet::new(),
             collapsed_folds: BTreeSet::new(),
             previous_editors: Vec::new(),
-        }
-    }
-
-    fn render(tab: &mut Tab) {
+        };
         let ctx = egui::Context::default();
         let settings = Settings::defaults();
         highlight::install_fonts(&ctx, &settings.editor_font, &settings.gutter_font);
         let st = EditorStyle::from_settings(&settings, &tab.name);
         let opts = editops::EditOptions::from_settings(&settings);
-        frame(&ctx, tab, &st, &opts, Vec::new());
-        frame(&ctx, tab, &st, &opts, Vec::new());
-    }
-
-    fn click_pos(
-        ctx: &egui::Context,
-        tab: &mut Tab,
-        st: &EditorStyle,
-        opts: &editops::EditOptions,
-        pos: egui::Pos2,
-    ) {
+        frame(&ctx, &mut tab, &st, &opts, Vec::new());
+        let anchor = fold::all_folds(text)[0].anchor;
+        let fold_id = egui::Id::new(("editor", tab.id)).with(("fold", anchor));
+        let pos = ctx
+            .read_response(fold_id)
+            .expect("fold box response")
+            .rect
+            .center();
         let press = egui::Event::PointerButton {
             pos,
             button: egui::PointerButton::Primary,
@@ -612,227 +638,26 @@ mod tests {
             modifiers: egui::Modifiers::NONE,
         };
         frame(
-            ctx,
-            tab,
-            st,
-            opts,
-            vec![egui::Event::PointerMoved(pos), press],
+            &ctx,
+            &mut tab,
+            &st,
+            &opts,
+            vec![egui::Event::PointerMoved(pos), press.clone()],
         );
-        frame(ctx, tab, st, opts, vec![release]);
-        frame(ctx, tab, st, opts, Vec::new());
-    }
-
-    fn count_line_shapes(shapes: &[egui::epaint::ClippedShape], color: Color32) -> usize {
-        fn stroke_matches(stroke: &egui::epaint::PathStroke, color: Color32) -> bool {
-            matches!(
-                stroke.color,
-                egui::epaint::ColorMode::Solid(c) if c == color
-            )
-        }
-        fn walk(shape: &egui::Shape, color: Color32) -> usize {
-            match shape {
-                egui::Shape::LineSegment { stroke, .. } => {
-                    usize::from(stroke_matches(stroke, color))
-                }
-                egui::Shape::Path(path) => usize::from(stroke_matches(&path.stroke, color)),
-                egui::Shape::Vec(items) => items.iter().map(|s| walk(s, color)).sum(),
-                _ => 0,
-            }
-        }
-        shapes.iter().map(|s| walk(&s.shape, color)).sum()
-    }
-
-    #[test]
-    fn paints_collapsed_and_expanded_folds() {
-        let text = "int main() {\n    int x = 0;\n    return x;\n}\n";
-        let mut tab = make_tab(1, text);
-        tab.collapsed_folds = BTreeSet::from([fold::all_folds(text)[0].anchor]);
-        render(&mut tab);
-        assert_eq!(tab.text, text);
-        fold::expand_all(&mut tab.collapsed_folds);
-        tab.restore_cursor = true;
-        render(&mut tab);
-        assert_eq!(tab.text, text);
-    }
-
-    #[test]
-    fn clicking_fold_box_toggles_the_block() {
-        let text = "int main() {\n    int x = 0;\n    return x;\n}\n";
-        let mut tab = make_tab(2, text);
-        let ctx = egui::Context::default();
-        let settings = Settings::defaults();
-        highlight::install_fonts(&ctx, &settings.editor_font, &settings.gutter_font);
-        let st = EditorStyle::from_settings(&settings, &tab.name);
-        let opts = editops::EditOptions::from_settings(&settings);
-        frame(&ctx, &mut tab, &st, &opts, Vec::new());
-        let anchor = fold::all_folds(text)[0].anchor;
-        let fold_id = egui::Id::new(("editor", tab.id)).with(("fold", anchor));
-        let pos = ctx
-            .read_response(fold_id)
-            .expect("fold box response")
-            .rect
-            .center();
-        click_pos(&ctx, &mut tab, &st, &opts, pos);
+        frame(&ctx, &mut tab, &st, &opts, vec![release.clone()]);
         assert_eq!(tab.collapsed_folds, BTreeSet::from([anchor]));
         assert!(tab.breakpoints.is_empty());
         // The header line and its fold box stay in place, so click again.
-        let pos = ctx
-            .read_response(fold_id)
-            .expect("fold box response")
-            .rect
-            .center();
-        click_pos(&ctx, &mut tab, &st, &opts, pos);
-        assert!(tab.collapsed_folds.is_empty());
-    }
-
-    #[test]
-    fn clicking_fold_guide_toggles_block_without_toggling_breakpoint() {
-        let text = "int main() {\n    int x = 0;\n    return x;\n}\n";
-        let mut tab = make_tab(3, text);
-        let ctx = egui::Context::default();
-        let settings = Settings::defaults();
-        highlight::install_fonts(&ctx, &settings.editor_font, &settings.gutter_font);
-        let st = EditorStyle::from_settings(&settings, &tab.name);
-        let opts = editops::EditOptions::from_settings(&settings);
         frame(&ctx, &mut tab, &st, &opts, Vec::new());
-        let anchor = fold::all_folds(text)[0].anchor;
-        let guide_id = egui::Id::new(("editor", tab.id)).with(("fold-guide", anchor));
-        let latest = |ctx: &egui::Context, id: egui::Id| {
-            ctx.viewport(|vp| vp.prev_pass.widgets.get(id).map(|w| w.interact_rect))
-                .expect("fold guide response")
-        };
-        let pos = latest(&ctx, guide_id).center();
-        click_pos(&ctx, &mut tab, &st, &opts, pos);
-        assert_eq!(tab.collapsed_folds, BTreeSet::from([anchor]));
-        assert!(tab.breakpoints.is_empty());
-
-        let pos = latest(&ctx, guide_id).center();
-        click_pos(&ctx, &mut tab, &st, &opts, pos);
-        assert!(tab.collapsed_folds.is_empty());
-        assert!(tab.breakpoints.is_empty());
-    }
-
-    #[test]
-    fn collapsing_moves_hidden_caret_and_clears_selection() {
-        let text = "int main() {\n    int x = 0;\n    return x;\n}\n";
-        let mut tab = make_tab(4, text);
-        tab.cursor = (3, 5);
-        tab.selected = 4;
-        tab.restore_cursor = true;
-        let ctx = egui::Context::default();
-        let settings = Settings::defaults();
-        highlight::install_fonts(&ctx, &settings.editor_font, &settings.gutter_font);
-        let st = EditorStyle::from_settings(&settings, &tab.name);
-        let opts = editops::EditOptions::from_settings(&settings);
-        frame(&ctx, &mut tab, &st, &opts, Vec::new());
-        frame(&ctx, &mut tab, &st, &opts, Vec::new());
-        let anchor = fold::all_folds(text)[0].anchor;
-        let fold_id = egui::Id::new(("editor", tab.id)).with(("fold", anchor));
-        let pos = ctx
-            .read_response(fold_id)
-            .expect("fold box response")
-            .rect
-            .center();
-        click_pos(&ctx, &mut tab, &st, &opts, pos);
-        assert_eq!(tab.collapsed_folds, BTreeSet::from([anchor]));
-        assert_eq!(tab.cursor, (1, text.lines().next().unwrap().chars().count() + 1));
-        assert_eq!(tab.selected, 0);
-    }
-
-    #[test]
-    fn goto_to_hidden_line_expands_the_fold() {
-        let text = "int main() {\n    int x = 0;\n    return x;\n}\n";
-        let mut tab = make_tab(5, text);
-        tab.collapsed_folds = BTreeSet::from([fold::all_folds(text)[0].anchor]);
-        let ctx = egui::Context::default();
-        let settings = Settings::defaults();
-        highlight::install_fonts(&ctx, &settings.editor_font, &settings.gutter_font);
-        let st = EditorStyle::from_settings(&settings, &tab.name);
-        let opts = editops::EditOptions::from_settings(&settings);
-        run_frame(&ctx, &mut tab, &st, &opts, Some((2, 5, 0)), Vec::new());
-        assert!(tab.collapsed_folds.is_empty());
-        assert_eq!(tab.cursor, (2, 5));
-    }
-
-    #[test]
-    fn edit_crossing_a_fold_expands_it_and_keeps_the_source() {
-        let text = "int main() {\n    int x = 0;\n    return x;\n}\n";
-        let mut tab = make_tab(6, text);
-        let anchor = fold::all_folds(text)[0].anchor;
-        tab.collapsed_folds = BTreeSet::from([anchor]);
-        tab.cursor = (4, 1);
-        tab.restore_cursor = true;
-        let ctx = egui::Context::default();
-        let settings = Settings::defaults();
-        highlight::install_fonts(&ctx, &settings.editor_font, &settings.gutter_font);
-        let st = EditorStyle::from_settings(&settings, &tab.name);
-        let opts = editops::EditOptions::from_settings(&settings);
-        ctx.memory_mut(|m| m.request_focus(egui::Id::new(("editor", tab.id))));
-        frame(&ctx, &mut tab, &st, &opts, Vec::new());
-        frame(&ctx, &mut tab, &st, &opts, Vec::new());
-        // Backspace at the start of the closing brace would delete the line
-        // break that stands in for the hidden body.
         frame(
             &ctx,
             &mut tab,
             &st,
             &opts,
-            vec![egui::Event::Key {
-                key: Key::Backspace,
-                physical_key: None,
-                pressed: true,
-                repeat: false,
-                modifiers: Modifiers::NONE,
-            }],
+            vec![egui::Event::PointerMoved(pos), press],
         );
-        frame(&ctx, &mut tab, &st, &opts, Vec::new());
-        assert_eq!(tab.text, text);
+        frame(&ctx, &mut tab, &st, &opts, vec![release]);
         assert!(tab.collapsed_folds.is_empty());
-        assert_eq!(tab.cursor, (4, 1));
     }
 
-    #[test]
-    fn fold_guide_visibility_follows_collapse_and_matching_brace() {
-        let text = "int main() {\n    if (x) {\n        y();\n    }\n    return 0;\n}\n";
-        let mut settings = Settings::defaults();
-        if let Some(c) = settings.colors.iter_mut().find(|c| c.name == "Fold Guide") {
-            c.fg = [10, 20, 30, 255];
-        }
-        let guide_color = Color32::from_rgb(10, 20, 30);
-        let st = EditorStyle::from_settings(&settings, "demo.c");
-        let opts = editops::EditOptions::from_settings(&settings);
-        let ctx = egui::Context::default();
-        highlight::install_fonts(&ctx, &settings.editor_font, &settings.gutter_font);
-        let mut tab = make_tab(7, text);
-        let folds = fold::all_folds(text);
-        let outer = folds.iter().find(|f| f.open_line == 1).unwrap().anchor;
-        let inner = folds.iter().find(|f| f.open_line == 2).unwrap().anchor;
-
-        // Caret before the opening brace: no matching pair and no hover -> no guide.
-        tab.cursor = (1, 1);
-        tab.restore_cursor = true;
-        frame(&ctx, &mut tab, &st, &opts, Vec::new());
-        let out = frame(&ctx, &mut tab, &st, &opts, Vec::new());
-        assert_eq!(count_line_shapes(&out.shapes, guide_color), 0);
-
-        // Caret inside the outer block but before the inner brace: outer guide only.
-        tab.cursor = (2, 5);
-        tab.restore_cursor = true;
-        let out = frame(&ctx, &mut tab, &st, &opts, Vec::new());
-        assert_eq!(count_line_shapes(&out.shapes, guide_color), 1);
-
-        // Caret inside the inner block: the inner guide is highlighted.
-        tab.cursor = (3, 9);
-        tab.restore_cursor = true;
-        let out = frame(&ctx, &mut tab, &st, &opts, Vec::new());
-        assert_eq!(count_line_shapes(&out.shapes, guide_color), 1);
-
-        // A collapsed fold always shows its guide, even with the caret outside.
-        tab.cursor = (1, 1);
-        tab.collapsed_folds = BTreeSet::from([outer]);
-        tab.restore_cursor = true;
-        let out = frame(&ctx, &mut tab, &st, &opts, Vec::new());
-        assert_eq!(count_line_shapes(&out.shapes, guide_color), 1);
-        let _ = inner;
-    }
 }

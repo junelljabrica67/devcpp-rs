@@ -98,6 +98,7 @@ impl App {
             options_subtab: 0,
             options_dir_tab: 0,
             dialog_selection: 0,
+            options_backup: None,
             other_view: false,
             other_tab: None,
             floating_project,

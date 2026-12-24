@@ -27,6 +27,8 @@ pub(crate) fn editor_general_tab(ui: &mut egui::Ui, s: &mut settings::Settings) 
                         cols[0].checkbox(&mut s.insert_dropped_files, "Insert dropped files");
                         cols[0].checkbox(&mut s.show_hidden_chars, "Show hidden line characters");
                         cols[0].checkbox(&mut s.show_indent_guides, "Show indentation guides");
+                        cols[0].checkbox(&mut s.highlight_active_guide, "Highlight active guide");
+                        cols[0].checkbox(&mut s.classic_fold_markers, "Classic Dev-C++ fold boxes");
                         cols[0].checkbox(&mut s.trim_trailing, "Trim trailing spaces");
                         cols[1].checkbox(
                             &mut s.home_after_indent,

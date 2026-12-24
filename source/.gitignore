@@ -1,6 +1,0 @@
-/target/
-/release/
-*.AppImage
-*.zip
-*.tar.gz
-.DS_Store

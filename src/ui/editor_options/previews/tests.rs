@@ -25,12 +25,6 @@ fn click(row: usize, col: usize, gutter: bool) -> &'static str {
     clicked_element_name(&m, egui::pos2(x, y))
 }
 
-fn click_at_x(row: usize, x: f32) -> &'static str {
-    let m = metrics();
-    let y = m.content_top + row as f32 * m.row_h + 4.0;
-    clicked_element_name(&m, egui::pos2(x, y))
-}
-
 #[test]
 fn preview_clicks_map_tokens_gutter_and_fallbacks() {
     assert_eq!(click(0, 2, false), "Preprocessor");
@@ -53,17 +47,6 @@ fn preview_clicks_map_tokens_gutter_and_fallbacks() {
     assert_eq!(click(8, 30, false), "Selection");
     assert_eq!(click(12, 30, false), "Error Line");
     assert_eq!(click(13, 30, false), "Identifier");
-    // Gutter fold chevrons and guides are selectable in the preview.
-    let fold_x = preview_fold_x(metrics().text_x);
-    assert_eq!(click_at_x(2, fold_x), "Fold Marker");
-    assert_eq!(click_at_x(7, fold_x), "Fold Marker");
-    assert_eq!(click_at_x(3, fold_x), "Fold Guide");
-    assert_eq!(click_at_x(8, fold_x), "Fold Guide");
-    assert_eq!(click_at_x(10, fold_x), "Fold Guide");
-    assert_eq!(click_at_x(14, fold_x), "Fold Guide");
-    assert_eq!(click_at_x(1, fold_x), "Line Numbers");
-    assert_eq!(click_at_x(9, fold_x + 2.0), "Fold Guide");
-    assert_eq!(click_at_x(9, fold_x + 5.0), "Line Numbers");
 }
 
 #[test]
@@ -84,8 +67,6 @@ fn every_preview_element_exists_in_color_list() {
         "Error Line",
         "Selection",
         "Matching Bracket",
-        "Fold Marker",
-        "Fold Guide",
         "Reserved Word",
         "Identifier",
         "Preprocessor",

@@ -244,6 +244,8 @@ pub(crate) struct App {
     pub(crate) options_subtab: usize,
     pub(crate) options_dir_tab: usize,
     pub(crate) dialog_selection: usize,
+    /// Settings from when the options dialog opened, for Cancel.
+    pub(crate) options_backup: Option<crate::settings::Settings>,
     pub(crate) other_view: bool,
     pub(crate) other_tab: Option<usize>,
     pub(crate) floating_project: bool,

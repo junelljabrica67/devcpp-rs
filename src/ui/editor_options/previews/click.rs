@@ -10,18 +10,6 @@ pub(super) fn clicked_element_name(metrics: &PreviewMetrics, pos: egui::Pos2) ->
     let row = row.min(LIVE_SAMPLE.len().saturating_sub(1));
     let line = LIVE_SAMPLE[row];
     if pos.x < metrics.text_x - 2.0 {
-        let fold_x = preview_fold_x(metrics.text_x);
-        let dx = (pos.x - fold_x).abs();
-        if dx <= 6.5 && PREVIEW_FOLDS.iter().any(|(open, _)| *open == row) {
-            return "Fold Marker";
-        }
-        if dx <= 3.0
-            && PREVIEW_FOLDS
-                .iter()
-                .any(|(open, close)| row > *open && row <= *close)
-        {
-            return "Fold Guide";
-        }
         return match row {
             7 => "Active Breakpoint",
             8 => "Breakpoint",

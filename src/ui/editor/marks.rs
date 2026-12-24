@@ -1,7 +1,6 @@
 //! Per-line decorations painted behind and over the text: current-line and
-//! diagnostic backgrounds, gutter (numbers, breakpoints, fold chevrons and
-//! guides), indent guides, hidden characters, right margin and diagnostic
-//! underlines.
+//! diagnostic backgrounds, gutter (numbers, breakpoints, fold boxes),
+//! indent guides, hidden characters, right margin and diagnostic underlines.
 
 use super::*;
 
@@ -16,8 +15,10 @@ pub(super) struct PaintCtx<'a> {
     pub stopped_line: Option<usize>,
     /// 1-based source line of the caret.
     pub current_line: usize,
-    /// Matching bracket pair `(open, close)` around the caret, if any.
-    pub matching_brace: Option<(usize, usize)>,
+    /// Source character index of the caret.
+    pub cursor_source: usize,
+    /// Matching bracket pair around the caret, in source characters.
+    pub active_pair: Option<(usize, usize)>,
     pub gutter: egui::Rect,
     pub char_w: f32,
     pub digit_count: usize,
@@ -39,7 +40,7 @@ pub(super) struct Marks {
     pub hints: Vec<egui::Pos2>,
     /// Line whose gutter was clicked (breakpoint toggle).
     pub toggled: Option<usize>,
-    /// Opening brace whose fold marker or guide was clicked.
+    /// Opening brace whose fold box was clicked.
     pub toggled_fold: Option<usize>,
 }
 
@@ -88,7 +89,6 @@ pub(super) fn paint_rows(ui: &egui::Ui, p: &PaintCtx, marks: &mut Marks) {
             display_line += 1;
         }
     }
-    paint_fold_decorations(ui, p, marks);
 }
 
 fn paint_line(
@@ -119,7 +119,14 @@ fn paint_line(
             response = response.on_hover_text(format!("Line {}: {}", m.line, m.text));
         }
     }
-    if response.clicked() && p.st.gutter_visible {
+    // The fold box is interacted with after the gutter row so it is on top;
+    // a click on it must not also toggle a breakpoint.
+    let fold_clicked = if p.st.gutter_visible {
+        paint_fold_marker(ui, p, marks, source_line, number)
+    } else {
+        false
+    };
+    if response.clicked() && p.st.gutter_visible && !fold_clicked {
         marks.toggled = Some(source_line);
     }
     if p.st.show_indent_guides {
@@ -210,102 +217,86 @@ fn paint_gutter(
     }
 }
 
-/// Draws the VS Code-style fold chevrons and vertical guides after all rows so
-/// their interactions sit above the gutter rows. Clicking either the chevron
-/// or the guide toggles the fold and does not also toggle a breakpoint.
-fn paint_fold_decorations(ui: &egui::Ui, p: &PaintCtx, marks: &mut Marks) {
-    if !p.st.gutter_visible {
-        return;
-    }
+/// Draws the `-`/`+` fold box for a foldable opening line and returns whether
+/// it was clicked.
+fn paint_fold_marker(
+    ui: &egui::Ui,
+    p: &PaintCtx,
+    marks: &mut Marks,
+    source_line: usize,
+    number: egui::Rect,
+) -> bool {
+    let Some(fold) = p.view.fold_at_line(source_line) else {
+        return false;
+    };
+    let collapsed = p.tab.collapsed_folds.contains(&fold.anchor);
     let cx = (p.gutter.left() + p.gutter.width() - 10.0).round();
-    let origin = p.origin();
-    for fold in &p.view.folds {
-        // Only the outermost fold starting on a line owns that line's marker.
-        if p.view.fold_at_line(fold.open_line).map(|f| f.anchor) != Some(fold.anchor) {
-            continue;
-        }
-        let (Some(open_at), Some(close_at)) = (
-            p.view.display_char(fold.anchor),
-            p.view.display_char(fold.close_anchor),
-        ) else {
-            continue;
-        };
-        let open = p.output.galley.pos_from_ccursor(CCursor::new(open_at));
-        let close = p.output.galley.pos_from_ccursor(CCursor::new(close_at));
-        let cy = (origin.y + open.top() + open.height() * 0.5).round();
-        let start_y = cy + 6.0;
-        let close_y = (origin.y + close.top() + close.height() * 0.5).round();
-        let marker_rect =
-            egui::Rect::from_center_size(egui::pos2(cx, cy), egui::vec2(16.0, 16.0));
-        let guide_rect = egui::Rect::from_min_max(
-            egui::pos2(cx - 4.0, start_y.min(close_y)),
-            egui::pos2(cx + 4.0, close_y.max(start_y + 1.0)),
-        );
-
-        let guide_response = ui
-            .interact(
-                guide_rect,
-                p.id.with(("fold-guide", fold.anchor)),
-                egui::Sense::click(),
-            )
-            .on_hover_cursor(egui::CursorIcon::PointingHand);
-        let response = ui
-            .interact(
-                marker_rect,
-                p.id.with(("fold", fold.anchor)),
-                egui::Sense::click(),
-            )
-            .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text(if p.view.collapsed.contains(&fold.anchor) {
-                "Expand"
-            } else {
-                "Collapse"
-            });
-
-        let hovered = response.hovered() || guide_response.hovered();
-        let cursor_inside =
-            p.matching_brace == Some((fold.anchor, fold.close_anchor));
-        let collapsed = p.view.collapsed.contains(&fold.anchor);
-
-        if close_y > start_y && (collapsed || hovered || cursor_inside) {
-            marks.back.push(egui::Shape::line_segment(
-                [egui::pos2(cx, start_y), egui::pos2(cx, close_y)],
-                egui::Stroke::new(1.0_f32, rgb(p.st.fold_guide_fg)),
-            ));
-        }
-
-        if hovered {
-            marks.back.push(egui::Shape::rect_filled(
-                marker_rect,
-                3.0,
-                rgba(p.st.fold_marker_bg, 190),
-            ));
-        }
-        let stroke = egui::Stroke::new(1.5_f32, rgb(p.st.fold_marker_fg));
-        if collapsed {
-            marks.back.push(egui::Shape::line(
-                vec![
-                    egui::pos2(cx - 1.5, cy - 3.5),
-                    egui::pos2(cx + 2.0, cy),
-                    egui::pos2(cx - 1.5, cy + 3.5),
-                ],
-                stroke,
-            ));
+    let cy = number.center().y.round();
+    let rect = egui::Rect::from_center_size(egui::pos2(cx, cy), egui::vec2(12.0, 12.0));
+    let response = ui
+        .interact(
+            rect.expand(2.0),
+            p.id.with(("fold", fold.anchor)),
+            egui::Sense::click(),
+        )
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(if collapsed { "Expand" } else { "Collapse" });
+    let hovered = response.hovered();
+    let active = p.active_pair == Some((fold.anchor, fold.close_anchor));
+    let fg = if active {
+        rgb(p.st.bracket_fg)
+    } else if hovered {
+        rgb(p.st.line_number_fg)
+    } else {
+        rgba(p.st.line_number_fg, 190)
+    };
+    let fill = if active {
+        rgb(p.st.bracket_bg)
+    } else if hovered {
+        rgba(p.st.line_number_fg, 30)
+    } else {
+        Color32::TRANSPARENT
+    };
+    let stroke = egui::Stroke::new(1.0_f32, fg);
+    if !p.st.classic_fold_markers {
+        // VS Code style chevron: down when open, right when collapsed.
+        let pts = if collapsed {
+            [(-2.0, -4.0), (2.0, 0.0), (-2.0, 4.0)]
         } else {
-            marks.back.push(egui::Shape::line(
-                vec![
-                    egui::pos2(cx - 3.5, cy - 1.5),
-                    egui::pos2(cx, cy + 2.0),
-                    egui::pos2(cx + 3.5, cy - 1.5),
-                ],
-                stroke,
-            ));
-        }
-
-        if response.clicked() || guide_response.clicked() {
+            [(-4.0, -2.0), (0.0, 2.0), (4.0, -2.0)]
+        };
+        marks.back.push(egui::Shape::line(
+            pts.map(|(x, y)| egui::pos2(cx + x, cy + y)).to_vec(),
+            egui::Stroke::new(1.2_f32, rgb(p.st.line_number_fg)),
+        ));
+        if response.clicked() {
             marks.toggled_fold = Some(fold.anchor);
-            marks.toggled = None;
         }
+        return response.clicked();
+    }
+    marks.back.push(egui::Shape::rect_filled(rect, 0.0, fill));
+    marks.back.push(egui::Shape::rect_stroke(rect, 0.0, stroke));
+    marks.back.push(egui::Shape::line_segment(
+        [
+            egui::pos2(rect.left() + 3.0, cy),
+            egui::pos2(rect.right() - 3.0, cy),
+        ],
+        stroke,
+    ));
+    if collapsed {
+        marks.back.push(egui::Shape::line_segment(
+            [
+                egui::pos2(cx, rect.top() + 3.0),
+                egui::pos2(cx, rect.bottom() - 3.0),
+            ],
+            stroke,
+        ));
+    }
+    if response.clicked() {
+        marks.toggled_fold = Some(fold.anchor);
+        true
+    } else {
+        false
     }
 }
 
@@ -314,19 +305,37 @@ fn indent_guides_for(p: &PaintCtx, marks: &mut Marks, source_line: usize, y: f32
     let Some(cols) = p.guide_cols.get(source_line.saturating_sub(1)) else {
         return;
     };
-    let strength = if st.highlight_current && source_line == p.current_line {
-        112
+    let active = if st.highlight_active_guide {
+        active_guide(&p.guide_cols, p.current_line.saturating_sub(1))
     } else {
-        68
+        None
     };
-    let stroke = egui::Stroke::new(1.0_f32, rgba(st.guide_fg, strength));
     for &col in cols {
-        let x = p.origin().x + col * p.char_w - 0.5;
+        let lit = active.is_some_and(|(c, first, last)| {
+            c == col && (first..=last).contains(&(source_line - 1))
+        });
+        let stroke = egui::Stroke::new(1.0_f32, rgba(st.guide_fg, if lit { 230 } else { 80 }));
+        let x = (p.origin().x + col * p.char_w).round() + 0.5;
         marks.back.push(egui::Shape::line_segment(
-            [egui::pos2(x, y + 1.0), egui::pos2(x, y + height - 1.0)],
+            [egui::pos2(x, y), egui::pos2(x, y + height)],
             stroke,
         ));
     }
+}
+
+/// The guide of the block holding the caret, as (column, first, last line).
+/// On a line that opens a block, that is the block it opens.
+fn active_guide(guides: &[Vec<f32>], line: usize) -> Option<(f32, usize, usize)> {
+    let here = guides.get(line)?.len();
+    let line = match guides.get(line + 1) {
+        Some(next) if next.len() > here => line + 1,
+        _ => line,
+    };
+    let col = *guides[line].last()?;
+    let inside = |i: &usize| guides[*i].contains(&col);
+    let first = (0..line).rev().take_while(inside).last().unwrap_or(line);
+    let last = (line + 1..guides.len()).take_while(inside).last().unwrap_or(line);
+    Some((col, first, last))
 }
 
 fn hidden_chars_for(p: &PaintCtx, marks: &mut Marks, display_line: usize, source_line: usize) {

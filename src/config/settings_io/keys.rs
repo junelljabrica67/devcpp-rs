@@ -54,6 +54,8 @@ fn apply_editing_key(s: &mut Settings, k: &str, v: &str) -> bool {
         "insert_dropped_files" => s.insert_dropped_files = truth(v, s.insert_dropped_files),
         "show_hidden_chars" => s.show_hidden_chars = truth(v, s.show_hidden_chars),
         "show_indent_guides" => s.show_indent_guides = truth(v, s.show_indent_guides),
+        "highlight_active_guide" => s.highlight_active_guide = truth(v, s.highlight_active_guide),
+        "classic_fold_markers" => s.classic_fold_markers = truth(v, s.classic_fold_markers),
         "trim_trailing" => s.trim_trailing = truth(v, s.trim_trailing),
         "home_after_indent" => s.home_after_indent = truth(v, s.home_after_indent),
         "cursor_past_eof" => s.cursor_past_eof = truth(v, s.cursor_past_eof),

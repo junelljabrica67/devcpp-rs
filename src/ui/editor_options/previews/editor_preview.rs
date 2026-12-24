@@ -30,9 +30,6 @@ struct ChromeColors {
     hidden: Rgba,
     bracket_fg: Rgba,
     bracket_bg: Rgba,
-    fold_marker_fg: Rgba,
-    fold_marker_bg: Rgba,
-    fold_guide: Rgba,
 }
 
 impl ChromeColors {
@@ -55,9 +52,6 @@ impl ChromeColors {
             hidden: fg("Hidden Chars", pick([0x60, 0x6c, 0x78], [0x9a, 0xa8, 0xb8])),
             bracket_fg: fg("Matching Bracket", [0xc0, 0x00, 0x00]),
             bracket_bg: bg("Matching Bracket", [0xff, 0xff, 0xff]),
-            fold_marker_fg: fg("Fold Marker", pick([0x60, 0x6c, 0x7a], [0x9a, 0xa8, 0xb8])),
-            fold_marker_bg: bg("Fold Marker", pick([0xe6, 0xeb, 0xf0], [0x3a, 0x42, 0x48])),
-            fold_guide: fg("Fold Guide", pick([0xb0, 0xb8, 0xc0], [0x60, 0x6c, 0x78])),
         }
     }
 }
@@ -258,49 +252,6 @@ impl<'a> PreviewPainter<'a> {
         if self.force_chrome || self.s.gutter_line_numbers {
             self.paint_line_number(i, y);
         }
-        if PREVIEW_FOLDS.iter().any(|(open, _)| *open == i) {
-            self.paint_fold_marker(i, y);
-        }
-    }
-
-    /// Draws the compact fold chevron; the inner block shows the hover tint so
-    /// both foreground and background fold-marker colors are visible here.
-    fn paint_fold_marker(&self, i: usize, y: f32) {
-        let x = preview_fold_x(self.text_x).round();
-        let cy = (y + self.row_h * 0.5).round();
-        let rect = egui::Rect::from_center_size(egui::pos2(x, cy), egui::vec2(16.0, 16.0));
-        if i == PREVIEW_FOLDS[1].0 {
-            self.painter.rect_filled(
-                rect,
-                3.0,
-                rgba(self.colors.fold_marker_bg, 190),
-            );
-        }
-        let stroke = egui::Stroke::new(1.5_f32, rgb(self.colors.fold_marker_fg));
-        self.painter.add(egui::Shape::line(
-            vec![
-                egui::pos2(x - 3.5, cy - 1.5),
-                egui::pos2(x, cy + 2.0),
-                egui::pos2(x + 3.5, cy - 1.5),
-            ],
-            stroke,
-        ));
-    }
-
-    /// Draws the vertical fold guide for each sample foldable block.
-    fn paint_fold_guides(&self) {
-        let x = preview_fold_x(self.text_x).round();
-        for &(open, close) in PREVIEW_FOLDS {
-            if close >= self.rows.n {
-                continue;
-            }
-            let start_y = self.row_y(open) + self.row_h * 0.5 + 6.0;
-            let end_y = self.row_y(close) + self.row_h * 0.5;
-            self.painter.line_segment(
-                [egui::pos2(x, start_y), egui::pos2(x, end_y)],
-                egui::Stroke::new(1.0_f32, rgb(self.colors.fold_guide)),
-            );
-        }
     }
 
     fn paint_line_number(&self, i: usize, y: f32) {
@@ -324,7 +275,7 @@ impl<'a> PreviewPainter<'a> {
         .clamp(7.0, 20.0);
         self.painter.text(
             egui::pos2(
-                self.rect.left() + self.gutter_w - 18.0,
+                self.rect.left() + self.gutter_w - 12.0,
                 y + self.row_h * 0.5,
             ),
             egui::Align2::RIGHT_CENTER,
@@ -370,8 +321,8 @@ impl<'a> PreviewPainter<'a> {
             }
         }
         let stroke = egui::Stroke::new(1.0_f32, rgba(self.colors.guide, 75));
-        let mut guide_col = self.tab_size;
-        while guide_col <= indent {
+        let mut guide_col = 0;
+        while guide_col < indent {
             let x = self.col_x(guide_col);
             self.painter.line_segment(
                 [egui::pos2(x, y + 2.0), egui::pos2(x, y + self.row_h - 2.0)],
@@ -498,9 +449,6 @@ pub(crate) fn paint_editor_preview(
     p.paint_background();
     for (i, line) in lines.iter().enumerate() {
         p.paint_row(i, line);
-    }
-    if p.show_gutter {
-        p.paint_fold_guides();
     }
     p.paint_right_margin();
     p.paint_cursor(cursor);

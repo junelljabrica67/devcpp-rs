@@ -45,6 +45,8 @@ impl EditorSettings {
         bool_line(text, "insert_dropped_files", self.insert_dropped_files);
         bool_line(text, "show_hidden_chars", self.show_hidden_chars);
         bool_line(text, "show_indent_guides", self.show_indent_guides);
+        bool_line(text, "highlight_active_guide", self.highlight_active_guide);
+        bool_line(text, "classic_fold_markers", self.classic_fold_markers);
         bool_line(text, "trim_trailing", self.trim_trailing);
         bool_line(text, "home_after_indent", self.home_after_indent);
         bool_line(text, "cursor_past_eof", self.cursor_past_eof);

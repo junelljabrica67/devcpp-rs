@@ -146,45 +146,40 @@ pub(crate) fn matching_braces(text: &str, cursor: usize) -> Option<(usize, usize
 /// columns by egui; spaces create guides at each `tab_size` indentation stop.
 pub(crate) fn indent_guide_columns(line: &str, tab_size: usize) -> Vec<f32> {
     let unit = tab_size.max(1);
-    let mut col = 0usize;
-    let mut out = Vec::new();
+    let mut indent = 0usize;
     for c in line.chars() {
         match c {
-            ' ' => {
-                col += 1;
-                if col.is_multiple_of(unit) {
-                    out.push(col as f32);
-                }
-            }
-            '\t' => {
-                col += 4;
-                out.push(col as f32);
-            }
+            ' ' => indent += 1,
+            '\t' => indent += 4,
             _ => break,
         }
     }
-    out
+    (0..indent).step_by(unit).map(|c| c as f32).collect()
 }
 
-/// Computes indentation guides for every line, carrying them across blank
-/// lines when both neighboring lines share the same indentation levels.
+/// Indentation guides for every line. A blank line keeps the guides of the
+/// block around it, as VS Code does.
 pub(crate) fn indent_guides(lines: &[&str], tab_size: usize) -> Vec<Vec<f32>> {
     let mut guides: Vec<Vec<f32>> = lines
         .iter()
         .map(|line| indent_guide_columns(line, tab_size))
         .collect();
-    let mut last: Vec<f32> = Vec::new();
+    let blank: Vec<bool> = lines.iter().map(|l| l.trim().is_empty()).collect();
+    let mut above = 0;
     for i in 0..lines.len() {
-        if lines[i].trim().is_empty() {
-            let next = lines[i + 1..]
-                .iter()
-                .find(|line| !line.trim().is_empty())
-                .map(|line| indent_guide_columns(line, tab_size))
-                .unwrap_or_default();
-            guides[i] = last.iter().filter(|c| next.contains(c)).copied().collect();
-        } else {
-            last = guides[i].clone();
+        if !blank[i] {
+            above = guides[i].len();
+            continue;
         }
+        let below = (i + 1..lines.len())
+            .find(|&j| !blank[j])
+            .map_or(0, |j| guides[j].len());
+        let depth = if above == below {
+            above
+        } else {
+            above.min(below) + 1
+        };
+        guides[i] = (0..depth).map(|n| (n * tab_size.max(1)) as f32).collect();
     }
     guides
 }

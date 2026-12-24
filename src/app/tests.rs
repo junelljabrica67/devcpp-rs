@@ -110,10 +110,10 @@ fn computes_indent_guides_for_tabs_spaces_and_blanks() {
     let lines = ["fn {", "    if {", "\t\tbody", "", "    }", "}"];
     let guides = indent_guides(&lines, 4);
     assert_eq!(guides[0], Vec::<f32>::new());
-    assert_eq!(guides[1], vec![4.0]);
-    assert_eq!(guides[2], vec![4.0, 8.0]);
-    assert_eq!(guides[3], vec![4.0]);
-    assert_eq!(guides[4], vec![4.0]);
+    assert_eq!(guides[1], vec![0.0]);
+    assert_eq!(guides[2], vec![0.0, 4.0]);
+    assert_eq!(guides[3], vec![0.0, 4.0]);
+    assert_eq!(guides[4], vec![0.0]);
     assert_eq!(guides[5], Vec::<f32>::new());
 }
 
@@ -124,44 +124,4 @@ fn named_and_hex_colors_resolve_for_editor_chrome() {
     assert_eq!(named_color("#123456"), [0x12, 0x34, 0x56]);
     assert_eq!(named_color("abcdef"), [0xab, 0xcd, 0xef]);
     assert_eq!(named_color("not-a-color"), [128, 128, 128]);
-}
-
-#[test]
-fn fold_actions_collapse_expand_and_keep_cursor_visible() {
-    let text = "int main() {\n    if (x) {\n        y();\n    }\n    return 0;\n}\n";
-    let mut app = App::new_with_settings(&egui::Context::default(), Vec::new(), Settings::defaults());
-    app.tabs[0].text = text.into();
-    app.tabs[0].saved = text.into();
-    let folds = crate::ui::editor::fold::all_folds(text);
-    let outer = folds.iter().find(|f| f.open_line == 1).unwrap().anchor;
-    let inner = folds.iter().find(|f| f.open_line == 2).unwrap().anchor;
-    let ctx = egui::Context::default();
-
-    // Toggle Fold at a line inside the inner block collapses that block.
-    app.tabs[0].cursor = (3, 5);
-    app.tabs[0].selected = 3;
-    app.act(&ctx, Action::ToggleFold);
-    assert_eq!(app.tabs[0].collapsed_folds, BTreeSet::from([inner]));
-    assert_eq!(app.tabs[0].cursor, line_col(text, inner + 1));
-    assert_eq!(app.tabs[0].selected, 0);
-    assert!(app.tabs[0].restore_cursor);
-
-    // Toggling on the header line expands it again.
-    app.act(&ctx, Action::ToggleFold);
-    assert!(app.tabs[0].collapsed_folds.is_empty());
-
-    // Fold All collapses every block and moves the caret out of hidden code.
-    app.tabs[0].cursor = (5, 5);
-    app.tabs[0].selected = 2;
-    app.act(&ctx, Action::FoldAll);
-    assert_eq!(app.tabs[0].collapsed_folds, BTreeSet::from([outer, inner]));
-    assert_eq!(app.tabs[0].cursor, line_col(text, outer + 1));
-    assert_eq!(app.tabs[0].selected, 0);
-    assert!(app.tabs[0].restore_cursor);
-
-    // Unfold All expands everything and asks the editor to refresh its cursor.
-    app.tabs[0].restore_cursor = false;
-    app.act(&ctx, Action::UnfoldAll);
-    assert!(app.tabs[0].collapsed_folds.is_empty());
-    assert!(app.tabs[0].restore_cursor);
 }

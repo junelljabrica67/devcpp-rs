@@ -23,6 +23,8 @@ impl EditorSettings {
             insert_dropped_files: false,
             show_hidden_chars: false,
             show_indent_guides: true,
+            highlight_active_guide: true,
+            classic_fold_markers: false,
             trim_trailing: false,
             home_after_indent: true,
             cursor_past_eof: false,

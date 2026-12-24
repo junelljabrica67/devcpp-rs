@@ -91,14 +91,6 @@ mod tests;
 
 use click::clicked_element_name;
 
-/// Foldable sample blocks in [`LIVE_SAMPLE`], as (opening row, closing row).
-pub(crate) const PREVIEW_FOLDS: &[(usize, usize)] = &[(2, 14), (7, 9)];
-
-/// Gutter x coordinate of the sample fold chevrons and guides.
-pub(crate) fn preview_fold_x(text_x: f32) -> f32 {
-    text_x - 16.0
-}
-
 pub(crate) use code_preview::code_preview;
 pub(crate) use completion_preview::{accept_hint, completion_preview};
 pub(crate) use editor_preview::paint_editor_preview;

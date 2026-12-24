@@ -12,7 +12,7 @@ pub(super) fn paint_matching(p: &PaintCtx, marks: &mut Marks) {
     if !p.st.highlight_matching {
         return;
     }
-    let Some((a, b)) = p.matching_brace else {
+    let Some((a, b)) = matching_braces(&p.tab.text, p.cursor_source) else {
         return;
     };
     let (Some(da), Some(db)) = (p.view.display_char(a), p.view.display_char(b)) else {
@@ -28,18 +28,42 @@ pub(super) fn paint_matching(p: &PaintCtx, marks: &mut Marks) {
         .folds
         .iter()
         .any(|f| f.anchor == a && f.close_anchor == b);
-    if multiline && p.st.gutter_visible {
-        if !is_fold {
+    if multiline && p.st.gutter_visible && p.st.classic_fold_markers {
+        if is_fold {
+            // The fold box itself is drawn by the gutter pass; only add the
+            // connecting line down to the closing brace here.
+            fold_connector(p, pa, pb, marks);
+        } else {
             gutter_marker(p, pa, pb, marks);
         }
     } else {
-        if multiline {
+        if multiline && p.st.classic_fold_markers {
             text_connector(p, pa, pb, marks);
         }
         for idx in [da, db] {
             brace_box(p, idx, marks);
         }
     }
+}
+
+/// Line connecting a fold box to its closing brace (the box is drawn by the
+/// gutter pass).
+fn fold_connector(p: &PaintCtx, pa: egui::Rect, pb: egui::Rect, marks: &mut Marks) {
+    let red = stroke(rgb(p.st.bracket_fg));
+    let origin = p.output.galley_pos;
+    let cx = (p.gutter.left() + p.gutter.width() - 10.0).round();
+    let start_y = origin.y + pa.top() + pa.height() * 0.5 + 6.0;
+    let close_y = (origin.y + pb.top() + pb.height() * 0.5).round();
+    if close_y > start_y {
+        marks.back.push(egui::Shape::line_segment(
+            [egui::pos2(cx, start_y), egui::pos2(cx, close_y)],
+            red,
+        ));
+    }
+    marks.back.push(egui::Shape::line_segment(
+        [egui::pos2(cx, close_y), egui::pos2(cx + 6.0, close_y)],
+        red,
+    ));
 }
 
 /// Red box with a minus on the opening line, connected down to the closing
@@ -109,10 +133,11 @@ fn brace_box(p: &PaintCtx, idx: usize, marks: &mut Marks) {
         egui::vec2(p.char_w, r.height()),
     )
     .expand(0.5);
+    let alpha = if p.st.classic_fold_markers { 36 } else { 0 };
     marks.back.push(egui::Shape::rect_filled(
         rect,
         1.0,
-        rgba(p.st.bracket_fg, 36),
+        rgba(p.st.bracket_fg, alpha),
     ));
     marks.back.push(egui::Shape::rect_stroke(
         rect,
